@@ -1,0 +1,76 @@
+services:
+  # NATS message broker
+  nats:
+    image: nats:2.12-alpine
+    container_name: nats
+    ports:
+      - "4222:4222" # Client connections
+      - "8222:8222" # HTTP monitoring
+    command: [ "--jetstream", "--http_port", "8222", "-m", "8222" ]
+    volumes:
+      - nats_data:/data
+    healthcheck:
+      test: [ "CMD", "wget", "-q", "--spider", "http://localhost:8222/healthz" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:16-alpine
+    container_name: uniswap-events-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-uniswap_events}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-uniswap_events}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # pgAdmin for database visualization
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@admin.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+  exporter:
+    image: natsio/prometheus-nats-exporter
+    container_name: nats-exporter
+    restart: always
+    command:
+      - -connz_detailed # advanced connection metrics
+      - -jsz
+      - all # jetstream metrics
+      - -routez # route metrics
+      - -subz # subscription metrics
+      - -varz # general metrics
+      - -use_internal_server_id # using serverID from /varz
+      - http://nats:8222/
+    ports:
+      - "${NATS_EXPORTER_PORT:-7777}:7777"
+    depends_on:
+      - nats
+
+volumes:
+  nats_data:
+  postgres_data:
+  pgadmin_data:

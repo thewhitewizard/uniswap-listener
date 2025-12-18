@@ -1,0 +1,19 @@
+[package]
+name = "uniswap-injestor"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+async-nats = "0.38"
+common = { path = "../common" }
+env_logger.workspace = true
+eyre.workspace = true
+futures-util.workspace = true
+log.workspace = true
+nats-messages = { path = "../nats-messages" }
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+
